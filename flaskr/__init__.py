@@ -6,7 +6,7 @@ def create_app(test_config=None):
 
     app.config.from_mapping(
         SECRET_KEY=os.environ.get('SECRET_KEY', 'dev'),
-        DATABASE=os.environ.get('DATABASE_URL')
+        DATABASE_URL=os.environ.get('DATABASE_URL')
     )
 
     if test_config is None:
