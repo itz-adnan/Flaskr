@@ -1,16 +1,16 @@
-import sqlite3
-from datetime import datetime
-
+import psycopg
+from psycopg.rows import dict_row
 import click
 from flask import current_app, g
 
 def get_db():
     if 'db' not in g:
-        g.db = sqlite3.connect(
-            current_app.config['DATABASE'],
-            detect_types=sqlite3.PARSE_DECLTYPES
-        )
-        g.db.row_factory = sqlite3.Row
+        database_url = current_app.config['DATABASE_URL']
+
+        if not database_url:
+            raise RuntimeError("DATABASE_URL is not configured.")
+
+        g.db = psycopg.connect(database_url, row_factory=dict_row)
 
     return g.db
 
@@ -26,19 +26,20 @@ def init_db():
     db = get_db()
 
     with current_app.open_resource('schema.sql') as f:
-        db.executescript(f.read().decode('utf8'))
+        schema = f.read().decode('utf8')
+
+    for statement in schema.split(';'):
+        if statement.strip():
+            db.execute(statement)
+
+    db.commit()
 
 
 @click.command('init-db')
 def init_db_command():
-    """Clear the existing data and create new tables."""
+    """Create database tables if they do not exist."""
     init_db()
     click.echo('Initialized the database.')
-
-
-sqlite3.register_converter(
-    "timestamp", lambda v: datetime.fromisoformat(v.decode())
-)
 
 
 def init_app(app):

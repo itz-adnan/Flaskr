@@ -6,6 +6,8 @@ from flask import (
 
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from psycopg import IntegrityError
+
 from flaskr.db import get_db
 
 bp = Blueprint('auth', __name__, url_prefix='/auth')
@@ -26,10 +28,11 @@ def register():
         if error is None:
             try:
                 db.execute(
-                    "INSERT INTO user (username, password) VALUES (?, ?)", (username, generate_password_hash(password))
+                    "INSERT INTO users (username, password) VALUES (%s, %s)", (username, generate_password_hash(password))
                 )
                 db.commit()
-            except db.IntegrityError:
+            except IntegrityError:
+                db.rollback()
                 error = f"User {username} is already registered."
             else:
                 return redirect(url_for('auth.login'))
@@ -46,8 +49,9 @@ def login():
         password = request.form['password']
         db = get_db()
         error = None
+
         user = db.execute(
-            'SELECT * FROM user WHERE username = ?', (username,)
+            'SELECT * FROM users WHERE username = %s', (username,)
         ).fetchone()
 
         if user is None:
@@ -73,7 +77,7 @@ def load_logged_in_user():
         g.user = None
     else:
         g.user = get_db().execute(
-            'SELECT * FROM user WHERE id = ?', (user_id,)
+            'SELECT * FROM users WHERE id = %s', (user_id,)
         ).fetchone()
 
 
